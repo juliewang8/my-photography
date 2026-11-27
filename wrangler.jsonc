@@ -5,10 +5,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
 
-  // Production. Create the database with `npx wrangler d1 create journal`
-  // and paste the database_id it prints here.
+  // Production database.
   "d1_databases": [
-    { "binding": "DB", "database_name": "journal", "database_id": "REPLACE_WITH_D1_DATABASE_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "journal", "database_id": "56cac3eb-1792-4989-93f8-9639b3993bc3", "migrations_dir": "migrations" }
   ],
 
   "env": {
