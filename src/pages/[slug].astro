@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import Journal from '../components/Journal.astro';
+import { publishedLocations } from '../lib/db';
+import { imageEnv, siteUrl } from '../lib/env';
+import { ogImageUrl } from '../lib/images';
+import { SITE } from '../config';
+
+const locations = await publishedLocations();
+const loc = locations.find((l) => l.slug === Astro.params.slug);
+if (!loc) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+Astro.cache.set({ maxAge: 600, tags: ['public'] });
+---
+<Base
+  title={`${loc.title} — ${SITE.title}`}
+  description={loc.description || `Photographs from ${loc.title}.`}
+  canonical={`${siteUrl(Astro.url)}/${loc.slug}`}
+  ogImage={loc.photos[0] && ogImageUrl(imageEnv(), loc.photos[0].cloudinaryPublicId)}
+>
+  <Journal locations={locations} filter={loc.slug} images={imageEnv()} />
+</Base>

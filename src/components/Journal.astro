@@ -1,0 +1,121 @@
+---
+import type { PublishedLocation } from '../lib/types';
+import { pack, readingOrder, u } from '../lib/layout';
+import { imageUrl, srcset, type ImageEnv } from '../lib/images';
+import { dateRange, formatDate } from '../lib/dates';
+import { SITE } from '../config';
+
+interface Props {
+  locations: PublishedLocation[];
+  /** Slug of the location shown alone, or null for everything. */
+  filter: string | null;
+  images: ImageEnv;
+}
+const { locations, filter, images } = Astro.props;
+
+let eagerLeft = 3; // first few photos of the first visible section load immediately
+const sections = locations.map((loc) => {
+  const { boxes, height } = pack(loc.photos.map((p) => ({ id: p.id, width: p.width, height: p.height, placement: p.layout.desktop })));
+  const box = new Map(boxes.map((b) => [b.id, b]));
+  const visible = !filter || filter === loc.slug;
+  const photos = readingOrder(loc.photos, boxes).map((p) => {
+    const b = box.get(p.id)!;
+    const eager = visible && eagerLeft-- > 0;
+    return {
+      p, b, eager,
+      src: imageUrl(images, p.cloudinaryPublicId, 1024),
+      srcset: srcset(images, p.cloudinaryPublicId, p.width),
+      // Photo area is roughly 70% of the viewport on desktop; full width on mobile.
+      sizes: `(max-width: 760px) 100vw, ${Math.ceil(b.w * 0.72)}vw`,
+    };
+  });
+  return { loc, height, photos, visible, date: dateRange(loc.photos.map((p) => p.date)) };
+});
+
+const data = {
+  cloudName: images.cloudName,
+  siteTitle: SITE.title,
+  titles: Object.fromEntries(locations.map((l) => [l.slug, `${l.title} — ${SITE.title}`])),
+  photos: sections.flatMap((s) => s.photos.map(({ p }) => ({
+    id: p.id, slug: s.loc.slug, pid: p.cloudinaryPublicId, w: p.width, h: p.height,
+    caption: p.caption ?? '', date: formatDate(p.date), location: s.loc.title, alt: p.altText ?? '',
+  }))),
+};
+---
+<div class="site" data-filter={filter ?? ''}>
+  <aside class="margin">
+    <nav class="index" aria-label="Locations">
+      <a class="all" href="/" hidden={!filter}>← All</a>
+      <ol>
+        {locations.map((l) => (
+          <li>
+            <a href={`/${l.slug}`} data-slug={l.slug} aria-current={filter === l.slug ? 'page' : undefined} class:list={{ 'is-active': filter === l.slug }}>{l.title}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+    <div class="hover-caption" aria-hidden="true">
+      <p class="hc-location"></p>
+      <p class="hc-caption"></p>
+      <p class="hc-date"></p>
+    </div>
+  </aside>
+
+  <main>
+    {sections.length === 0 && <p>Nothing here yet.</p>}
+    {sections.map(({ loc, height, photos, visible, date }) => (
+      <section id={loc.slug} data-slug={loc.slug} aria-labelledby={`h-${loc.slug}`} hidden={!visible}>
+        <header>
+          <h2 id={`h-${loc.slug}`}>{loc.title}</h2>
+          {loc.description && <p>{loc.description}</p>}
+          {date && <p class="date">{date}</p>}
+        </header>
+        <div class="photos">
+          <div class="canvas" style={`--h:${u(height)}`}>
+            {photos.map(({ p, b, eager, src, srcset, sizes }) => (
+              <button
+                type="button"
+                class="photo"
+                data-id={p.id}
+                style={`--x:${u(b.x)};--y:${u(b.y)};--w:${u(b.w)};aspect-ratio:${p.width}/${p.height};${p.lqip ? `--lqip:url(${p.lqip})` : ''}`}
+                aria-label={p.altText || p.caption ? undefined : 'Open photo'}
+              >
+                <img
+                  src={src}
+                  srcset={srcset}
+                  sizes={sizes}
+                  width={p.width}
+                  height={p.height}
+                  alt={p.altText || p.caption || ''}
+                  loading={eager ? 'eager' : 'lazy'}
+                  fetchpriority={eager ? 'high' : undefined}
+                  decoding="async"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    ))}
+  </main>
+</div>
+
+<dialog class="viewer" aria-label="Photo viewer">
+  <button type="button" class="v-close">Close</button>
+  <figure>
+    <div class="v-frame"><img alt="" /></div>
+    <figcaption>
+      <p class="v-caption"></p>
+      <p class="v-location"></p>
+      <p class="v-date"></p>
+    </figcaption>
+  </figure>
+  <div class="v-nav">
+    <button type="button" class="v-prev" aria-label="Previous photo">←</button>
+    <button type="button" class="v-next" aria-label="Next photo">→</button>
+  </div>
+  <p class="v-status sr-only" aria-live="polite"></p>
+</dialog>
+
+<script type="application/json" id="journal-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+<script>import '../scripts/journal.ts';</script>

@@ -1,0 +1,124 @@
+/* Deliberately close to browser defaults. Refine later. */
+
+:root {
+  --pad: clamp(1.25rem, 3vw, 3rem);
+  --margin-w: clamp(14rem, 20vw, 19rem); /* left editorial column */
+  --col-gap: clamp(3rem, 6vw, 7rem);     /* space between it and the photos */
+  --section-gap: clamp(8rem, 20vh, 16rem);
+  --fade: 160ms;
+  color: #111;
+  background: #fff;
+  font: 13px/1.45 system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+p, h2, ol { margin: 0; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Desktop layout ─────────────────────────────── */
+
+.site {
+  display: grid;
+  grid-template-columns: var(--margin-w) minmax(0, 1fr);
+  column-gap: var(--col-gap);
+  padding: var(--pad);
+}
+
+.margin {
+  position: sticky;
+  top: var(--pad);
+  align-self: start;
+  display: grid;
+}
+/* Index and hover caption share one place; the caption replaces the index while shown. */
+.margin > * { grid-area: 1 / 1; transition: opacity var(--fade) ease; }
+.hover-caption { opacity: 0; visibility: hidden; transition: opacity var(--fade) ease, visibility 0s linear var(--fade); }
+.margin.captioning .index { opacity: 0; visibility: hidden; transition: opacity var(--fade) ease, visibility 0s linear var(--fade); }
+.margin.captioning .hover-caption { opacity: 1; visibility: visible; transition: opacity var(--fade) ease; }
+.hover-caption > * { transition: opacity 140ms ease, transform 140ms ease; }
+.hover-caption.swap > * { opacity: 0; transform: translateY(2px); }
+.hover-caption p:empty { display: none; }
+
+.index ol { list-style: none; padding: 0; }
+.index .all { display: inline-block; margin-bottom: 1.2em; }
+.index .is-active { font-weight: 600; }
+
+main { min-width: 0; transition: opacity 140ms ease; }
+main.fading { opacity: 0; }
+main > section:not([hidden]) ~ section:not([hidden]) { margin-top: var(--section-gap); }
+section header { margin-bottom: 2.5rem; }
+h2 { font: inherit; }
+
+/* The composition. Units are cqw: 100 = width of the photo area. */
+.photos { container-type: inline-size; }
+.canvas { position: relative; height: calc(var(--h) * 1cqw); }
+.photo {
+  position: absolute;
+  left: calc(var(--x) * 1cqw);
+  top: calc(var(--y) * 1cqw);
+  width: calc(var(--w) * 1cqw);
+  display: block;
+  overflow: hidden;
+  background: #f3f3f3;
+  cursor: zoom-in;
+}
+.photo::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  background: var(--lqip) center / cover;
+  filter: blur(10px);
+}
+.photo img { position: relative; display: block; width: 100%; height: 100%; }
+.js .photo img { opacity: 0; transition: opacity 300ms ease; }
+.js .photo img.loaded { opacity: 1; }
+
+/* ── Viewer ─────────────────────────────────────── */
+
+html:has(dialog[open]) { overflow: hidden; }
+.viewer {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: var(--pad); border: 0;
+  background: #fff; color: #111;
+}
+.viewer::backdrop { background: #fff; }
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer figure { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; touch-action: pan-y pinch-zoom; }
+.v-frame { min-height: 0; display: flex; justify-content: center; }
+.v-frame img { display: block; max-width: 100%; max-height: calc(100dvh - 2 * var(--pad) - 7rem); width: auto; height: auto; object-fit: contain; transition: opacity 200ms ease; }
+.v-frame img.loading { opacity: 0; }
+.viewer figcaption { text-align: center; min-height: 4.4em; }
+.viewer figcaption p:empty { display: none; }
+.v-close { position: absolute; top: var(--pad); right: var(--pad); }
+.v-nav { position: absolute; bottom: var(--pad); right: var(--pad); display: flex; gap: 1.5rem; }
+.v-nav button:disabled { opacity: 0.25; cursor: default; }
+
+/* ── Mobile ─────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .site { display: block; padding: 0 1.25rem 4rem; }
+  .margin {
+    position: sticky; top: 0; z-index: 1;
+    margin: 0 -1.25rem 2rem; padding: 0.9rem 1.25rem;
+    background: #fff;
+  }
+  .hover-caption { display: none; }
+  .index { display: flex; gap: 1.25rem; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .index .all { margin: 0; }
+  .index ol { display: flex; gap: 1.25rem; }
+  :root { --section-gap: 6rem; }
+  .canvas { height: auto; display: flex; flex-direction: column; gap: 1.25rem; }
+  .photo { position: relative; left: auto; top: auto; width: 100%; }
+  .v-frame img { max-height: calc(100dvh - 2 * var(--pad) - 9rem); }
+  .v-nav { left: var(--pad); justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}

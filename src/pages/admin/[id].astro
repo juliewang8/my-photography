@@ -1,0 +1,13 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Editor from '../../admin/Editor';
+import { getLocation, listPhotos } from '../../lib/db';
+import { cloudinaryConfigured, imageEnv } from '../../lib/env';
+
+const location = await getLocation(Astro.params.id!);
+if (!location) return Astro.redirect('/admin');
+const photos = await listPhotos(location.id);
+---
+<Admin title={location.title}>
+  <Editor client:only="react" initialLocation={location} initialPhotos={photos} cloudName={imageEnv().cloudName ?? null} cloudinary={cloudinaryConfigured()} />
+</Admin>

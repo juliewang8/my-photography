@@ -1,0 +1,25 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { COOKIE, checkPassword, cookieOptions, createSession, verifySession } from '../../lib/auth';
+
+let error = '';
+if (await verifySession(Astro.cookies.get(COOKIE)?.value).catch(() => false)) return Astro.redirect('/admin');
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (Astro.request.headers.get('origin') === Astro.url.origin && (await checkPassword(String(form.get('password') ?? '')))) {
+    Astro.cookies.set(COOKIE, await createSession(), cookieOptions(Astro.url));
+    return Astro.redirect('/admin');
+  }
+  await new Promise((r) => setTimeout(r, 800)); // slow down guessing
+  error = 'Wrong password.';
+}
+---
+<Admin title="Sign in">
+  <main class="narrow">
+    <form method="post">
+      <p><label>Password<br /><input type="password" name="password" autofocus required autocomplete="current-password" /></label></p>
+      {error && <p role="alert">{error}</p>}
+      <p><button>Sign in</button></p>
+    </form>
+  </main>
+</Admin>

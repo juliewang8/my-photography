@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import Journal from '../components/Journal.astro';
+import { publishedLocations } from '../lib/db';
+import { imageEnv, siteUrl } from '../lib/env';
+import { ogImageUrl } from '../lib/images';
+import { SITE } from '../config';
+
+Astro.cache.set({ maxAge: 600, tags: ['public'] });
+const locations = await publishedLocations();
+const first = locations[0]?.photos[0];
+---
+<Base
+  title={SITE.title}
+  canonical={`${siteUrl(Astro.url)}/`}
+  ogImage={first && ogImageUrl(imageEnv(), first.cloudinaryPublicId)}
+>
+  <Journal locations={locations} filter={null} images={imageEnv()} />
+</Base>

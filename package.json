@@ -1,0 +1,29 @@
+{
+  "name": "journal",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "CLOUDFLARE_ENV=local astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "db:migrate:local": "wrangler d1 migrations apply journal --local --env local",
+    "db:migrate:remote": "wrangler d1 migrations apply journal --remote",
+    "deploy": "astro build && wrangler deploy"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.4.9",
+    "@astrojs/react": "^7.1.9",
+    "astro": "^7.4.13",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.0"
+  },
+  "private": true,
+  "type": "module"
+}

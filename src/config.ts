@@ -1,0 +1,20 @@
+/** Site-wide settings. Change freely. */
+export const SITE = {
+  /** Used in the browser tab, Open Graph and as the fallback page title. */
+  title: 'Photographs',
+  description: 'A visual journal.',
+};
+
+/**
+ * The photo grid. All values are in "units" where the width of the photo
+ * area is 100, so the whole composition scales with the browser window and
+ * the editor and public page always match exactly.
+ */
+export const GRID = {
+  columns: 12,
+  /** Horizontal gutter between columns, and the fixed vertical gap between photos. */
+  gutter: 2.4,
+};
+
+/** Below this width the site switches to the mobile (single column) layout. */
+export const MOBILE_MAX_WIDTH = 760;

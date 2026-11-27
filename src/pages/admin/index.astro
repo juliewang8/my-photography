@@ -1,0 +1,40 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { createLocation, listLocations } from '../../lib/db';
+import { formatDate } from '../../lib/dates';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const title = String(form.get('title') ?? '').trim();
+  if (title && Astro.request.headers.get('origin') === Astro.url.origin) {
+    return Astro.redirect(`/admin/${await createLocation(title)}`);
+  }
+}
+const locations = await listLocations();
+---
+<Admin title="Locations">
+  <main class="narrow">
+    <header class="bar">
+      <h1>Locations</h1>
+      <span><a href="/" target="_blank">View site ↗</a> · <form method="post" action="/admin/logout" class="inline"><button class="link">Sign out</button></form></span>
+    </header>
+    {locations.length === 0 && <p class="muted">No locations yet.</p>}
+    <ul class="locations">
+      {locations.map((l) => (
+        <li>
+          <a href={`/admin/${l.id}`}>{l.title}</a>
+          <span class="muted">
+            {l.photoCount} photo{l.photoCount === 1 ? '' : 's'}
+            {l.latestDate && ` · ${formatDate(l.latestDate)}`}
+            {' · '}{l.published ? (l.hasDraftChanges ? 'published, unpublished changes' : 'published') : 'draft'}
+          </span>
+        </li>
+      ))}
+    </ul>
+    <form method="post" class="new">
+      <label>+ New location <input name="title" placeholder="e.g. Valencia" required /></label>
+      <button>Create</button>
+    </form>
+    <p class="muted">Locations are ordered by their newest photo date.</p>
+  </main>
+</Admin>
