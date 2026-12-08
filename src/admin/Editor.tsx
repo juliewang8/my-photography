@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GridPlacement, Location, Photo } from '../lib/types';
-import { COL, clampPlacement, leftOf, pack, u, widthOf } from '../lib/layout';
+import { COL, clampPlacement, leftOf, pack, settle, u, widthOf } from '../lib/layout';
 import { GRID } from '../config';
 import { imageUrl, srcset } from '../lib/images';
 import { DATE_RE } from '../lib/dates';
@@ -22,6 +22,8 @@ type Drag = {
 };
 
 const STEP = COL + GRID.gutter;
+/** Distance (in units) within which a dragged photo snaps to the top or to another photo's top edge. */
+const SNAP = 1.5;
 const CONCURRENCY = 3;
 
 async function api(url: string, method: string, data?: unknown): Promise<any> {
@@ -55,6 +57,9 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
   const sel = photos.find((p) => p.id === selected) ?? null;
 
   // ── Layout (with the drag applied live) ─────────────────
+  // Where every photo currently sits; other photos try to stay put while one is edited.
+  const current = useMemo(() => new Map(pack(photos.map(packable)).boxes.map((b) => [b.id, b.y])), [photos]);
+
   const arranged = useMemo(() => {
     if (!drag || !drag.moved) return photos;
     const i = photos.findIndex((p) => p.id === drag.id);
@@ -62,22 +67,30 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
     const cur = p.layout.desktop;
     if (drag.mode === 'right') {
       const span = Math.round((drag.x - leftOf(cur.column) + GRID.gutter) / STEP);
-      return photos.map((q) => (q.id === p.id ? withPlacement(q, { column: cur.column, columnSpan: Math.max(1, Math.min(GRID.columns - cur.column + 1, span)) }) : q));
+      return keepInPlace(photos.map((q) => (q.id === p.id ? withPlacement(q, { ...cur, columnSpan: Math.max(1, Math.min(GRID.columns - cur.column + 1, span)) }) : q)), current);
     }
     if (drag.mode === 'left') {
       const right = cur.column + cur.columnSpan - 1;
       const col = Math.max(1, Math.min(right, Math.round(drag.x / STEP) + 1));
-      return photos.map((q) => (q.id === p.id ? withPlacement(q, { column: col, columnSpan: right - col + 1 }) : q));
+      return keepInPlace(photos.map((q) => (q.id === p.id ? withPlacement(q, { ...cur, column: col, columnSpan: right - col + 1 }) : q)), current);
     }
-    // Move: column from the ghost's left edge, order from its top edge.
+    // Move: column from the ghost's left edge, order and height from its top edge.
     const gx = drag.x - drag.offX, gy = drag.y - drag.offY;
     const placement = clampPlacement({ column: Math.round(gx / STEP) + 1, columnSpan: cur.columnSpan });
     const others = photos.filter((q) => q.id !== p.id);
-    const { boxes } = pack(others.map(packable));
-    let at = boxes.findIndex((b) => b.y >= gy);
+    let at = others.findIndex((q) => current.get(q.id)! >= gy);
     if (at < 0) at = others.length;
-    const moved = withPlacement(p, placement);
-    return [...others.slice(0, at), moved, ...others.slice(at)];
+    const order = [...others.slice(0, at), withPlacement(p, placement), ...others.slice(at)];
+    // The lowest it can go without overlapping what's above it.
+    const targets = new Map(current);
+    targets.set(p.id, gy);
+    const base = settle(order.map(packable), targets).find((r) => r.id === p.id)!.base;
+    // It stays where you drop it, snapping to that top position or level with another photo's top.
+    let y = Math.max(base, gy);
+    const near = [base, ...others.map((q) => current.get(q.id)!).filter((t) => t >= base)].find((t) => Math.abs(t - y) < SNAP);
+    if (near !== undefined) y = near;
+    targets.set(p.id, y);
+    return keepInPlace(order, targets);
   }, [photos, drag]);
 
   const { boxes, height } = useMemo(() => pack(arranged.map(packable)), [arranged]);
@@ -221,7 +234,7 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
     if (!confirm('Delete this photo?')) return;
     try {
       await api(`/api/admin/photos/${id}`, 'DELETE');
-      setPhotos((ps) => ps.filter((p) => p.id !== id));
+      change((ps) => keepInPlace(ps.filter((p) => p.id !== id), current));
       setLoc((l) => ({ ...l, hasDraftChanges: l.published }));
       setSelected(null);
     } catch (err) {
@@ -244,8 +257,8 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
       if (!selected) return;
       const p = photos.find((q) => q.id === selected);
       if (!p) return;
-      const { column, columnSpan } = p.layout.desktop;
-      const set = (pl: GridPlacement) => change((ps) => ps.map((q) => (q.id === p.id ? withPlacement(q, clampPlacement(pl)) : q)));
+      const { column, columnSpan, offsetY = 0 } = p.layout.desktop;
+      const set = (pl: GridPlacement) => place(p.id, pl);
       const move = (d: number) => change((ps) => {
         const i = ps.indexOf(p), j = i + d;
         if (j < 0 || j >= ps.length) return ps;
@@ -256,10 +269,12 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
       const k = e.key;
       if (k === 'Escape') setSelected(null);
       else if (k === 'Delete' || k === 'Backspace') removePhoto(p.id);
-      else if (k === 'ArrowLeft' && e.shiftKey) set({ column, columnSpan: columnSpan - 1 });
-      else if (k === 'ArrowRight' && e.shiftKey) set({ column, columnSpan: Math.min(columnSpan + 1, GRID.columns - column + 1) });
-      else if (k === 'ArrowLeft') set({ column: column - 1, columnSpan });
-      else if (k === 'ArrowRight') set({ column: column + 1, columnSpan });
+      else if (k === 'ArrowLeft' && e.shiftKey) set({ column, columnSpan: columnSpan - 1, offsetY });
+      else if (k === 'ArrowRight' && e.shiftKey) set({ column, columnSpan: Math.min(columnSpan + 1, GRID.columns - column + 1), offsetY });
+      else if (k === 'ArrowLeft') set({ column: column - 1, columnSpan, offsetY });
+      else if (k === 'ArrowRight') set({ column: column + 1, columnSpan, offsetY });
+      else if (k === 'ArrowUp' && e.altKey) set({ column, columnSpan, offsetY: Math.max(0, offsetY - GRID.gutter) });
+      else if (k === 'ArrowDown' && e.altKey) set({ column, columnSpan, offsetY: offsetY + GRID.gutter });
       else if (k === 'ArrowUp') move(-1);
       else if (k === 'ArrowDown') move(1);
       else return;
@@ -274,6 +289,14 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
   }, [dirty, uploads]);
+
+  /** Changes one photo's placement; every other photo stays where it is unless it would overlap. */
+  const place = (id: string, pl: GridPlacement) => change((ps) => {
+    const next = ps.map((q) => (q.id === id ? withPlacement(q, clampPlacement(pl)) : q));
+    const targets = new Map(current);
+    targets.delete(id);
+    return keepInPlace(next, targets);
+  });
 
   const editPhoto = (id: string, patch: Partial<Photo>) => change((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const editMeta = (patch: Partial<typeof meta>) => { setMeta((m) => ({ ...m, ...patch })); setDirty(true); };
@@ -314,9 +337,10 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
               <label>Alt text<textarea rows={2} value={sel.altText ?? ''} onChange={(e) => editPhoto(sel.id, { altText: e.target.value })} placeholder="Describe the photo for screen readers" /></label>
               <p className="muted">
                 Columns {sel.layout.desktop.column}–{sel.layout.desktop.column + sel.layout.desktop.columnSpan - 1} of {GRID.columns}
+                {sel.layout.desktop.offsetY ? <> · lowered <button className="link" onClick={() => place(sel.id, { column: sel.layout.desktop.column, columnSpan: sel.layout.desktop.columnSpan })}>move up</button></> : null}
               </p>
               <p><button className="link danger" onClick={() => removePhoto(sel.id)}>Delete photo</button></p>
-              <p className="muted small">Drag to move. Drag the edges to resize.<br />Keys: ←/→ move · shift+←/→ resize · ↑/↓ reorder · delete · esc</p>
+              <p className="muted small">Drag to move — photos stay where you drop them, and snap to the top or to other photos’ top edges. Drag the edges to resize.<br />Keys: ←/→ move · shift+←/→ resize · alt+↑/↓ raise/lower · ↑/↓ reorder · delete · esc</p>
             </section>
           ) : (
             <section><p className="muted">Select a photo to edit its caption, date and alt text.</p></section>
@@ -351,7 +375,7 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
             <div
               ref={canvasRef}
               className={`canvas editing${drag?.moved ? ' dragging' : ''}`}
-              style={{ ['--h' as string]: u(height + 30) }}
+              style={{ ['--h' as string]: u(height + 60) }}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={() => setDrag(null)}
@@ -413,6 +437,12 @@ function Thumb({ p, env, w }: { p: Photo; env: { cloudName: string | null }; w: 
       style={p.lqip ? { backgroundImage: `url(${p.lqip})`, backgroundSize: 'cover' } : undefined}
     />
   );
+}
+
+/** Re-derives everyone's extra space so each photo stays at its target height where possible. */
+function keepInPlace(photos: Photo[], targets: Map<string, number>): Photo[] {
+  const placed = new Map(settle(photos.map(packable), targets).map((r) => [r.id, r.placement]));
+  return photos.map((p) => withPlacement(p, placed.get(p.id)!));
 }
 
 const packable = (p: Photo) => ({ id: p.id, width: p.width, height: p.height, placement: p.layout.desktop });

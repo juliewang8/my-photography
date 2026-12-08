@@ -3,6 +3,8 @@ export type GridPlacement = {
   column: number;
   /** Number of columns the photo spans. Its height follows its aspect ratio. */
   columnSpan: number;
+  /** Extra empty space above the photo, in grid units (0 = sits one gap below what's above). */
+  offsetY?: number;
 };
 
 export type PhotoLayout = {
