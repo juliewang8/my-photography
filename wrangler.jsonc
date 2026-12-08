@@ -4,6 +4,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Keep variables set in the Cloudflare dashboard (cloud name, API key, site URL) on every deploy.
+  "keep_vars": true,
 
   // Production database.
   "d1_databases": [
