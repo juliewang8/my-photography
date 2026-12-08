@@ -18,3 +18,10 @@ export const GRID = {
 
 /** Below this width the site switches to the mobile (single column) layout. */
 export const MOBILE_MAX_WIDTH = 760;
+
+/**
+ * Largest file Cloudinary accepts on your plan (free plan: 10MB).
+ * Bigger photos are re-saved as high-quality JPEGs in the browser to fit.
+ * Raise this if you upgrade Cloudinary, and big files will upload untouched.
+ */
+export const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;

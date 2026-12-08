@@ -8,7 +8,7 @@ import { ACCEPT, isImage, uploadFile } from './upload';
 
 type Loc = Location & { hasDraftChanges?: boolean };
 type Props = { initialLocation: Loc; initialPhotos: Photo[]; cloudName: string | null; cloudinary: boolean };
-type Upload = { key: string; name: string; progress: number; error?: string };
+type Upload = { key: string; name: string; progress: number; error?: string; note?: string };
 type Drag = {
   id: string;
   mode: 'move' | 'left' | 'right';
@@ -126,7 +126,7 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
       const set = (patch: Partial<Upload>) => setUploads((us) => us.map((x) => (x.key === key ? { ...x, ...patch } : x)));
       (async () => {
         try {
-          const r = await uploadFile(file, cloudName, (progress) => set({ progress }));
+          const r = await uploadFile(file, cloudName, (progress) => set({ progress }), (note) => set({ note }));
           // New photos land two-up at the bottom; arrange from there.
           const placement: GridPlacement = count.current++ % 2 === 0 ? { column: 1, columnSpan: 6 } : { column: 7, columnSpan: 6 };
           const { photo } = await api(`/api/admin/locations/${loc.id}/photos`, 'POST', {
@@ -340,7 +340,7 @@ export default function Editor({ initialLocation, initialPhotos, cloudName, clou
                   {up.error ? (
                     <><span className="error">{up.error}</span> <button className="link" onClick={() => setUploads((us) => us.filter((x) => x.key !== up.key))}>dismiss</button></>
                   ) : (
-                    <progress value={up.progress} max={1} />
+                    <><progress value={up.progress} max={1} />{up.note && <span className="muted">{up.note}</span>}</>
                   )}
                 </li>
               ))}
