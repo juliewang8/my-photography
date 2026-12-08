@@ -21,7 +21,8 @@ export const MOBILE_MAX_WIDTH = 760;
 
 /**
  * Largest file Cloudinary accepts on your plan (free plan: 10MB).
- * Bigger photos are re-saved as high-quality JPEGs in the browser to fit.
+ * Bigger photos are recompressed in the browser to fit, keeping their colour
+ * profile, metadata and (where possible) full resolution.
  * Raise this if you upgrade Cloudinary, and big files will upload untouched.
  */
 export const UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024;

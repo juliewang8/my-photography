@@ -82,51 +82,6 @@ async function jpegDate(file: File): Promise<string | undefined> {
   }
 }
 
-/** Decodes with the browser (respects EXIF rotation; Safari can also read HEIC). */
-function decode(file: File) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
-    img.src = url;
-  });
-}
-
-const toJpeg = (c: HTMLCanvasElement, q: number) =>
-  new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', q));
-
-/**
- * Re-saves a photo as a high-quality JPEG that fits under the upload limit.
- * Keeps full resolution if it can; only scales down if quality alone isn't enough.
- */
-async function shrinkToFit(file: File, limit: number): Promise<File> {
-  let img: HTMLImageElement;
-  try { img = await decode(file); }
-  catch { throw new Error(`Over ${Math.round(limit / 1048576)}MB and this browser can’t read the file to shrink it (try Safari for HEIC, or export a JPEG).`); }
-  const target = limit * 0.97;
-  let scale = 1;
-  try {
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.naturalWidth * scale);
-      c.height = Math.round(img.naturalHeight * scale);
-      const ctx = c.getContext('2d')!;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      for (const q of scale === 1 ? [0.95, 0.92, 0.88] : [0.9]) {
-        const blob = await toJpeg(c, q);
-        if (blob.size <= target) return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
-      }
-      c.width = c.height = 0; // free memory before the next try
-      scale *= 0.85;
-    }
-  } finally {
-    URL.revokeObjectURL(img.src);
-  }
-  throw new Error('Couldn’t make this file small enough to upload.');
-}
-
 export async function uploadFile(
   original: File, cloudName: string | null, onProgress: (p: number) => void, onNote: (note: string) => void = () => {},
 ): Promise<UploadResult> {
@@ -135,8 +90,9 @@ export async function uploadFile(
   if (target.mode === 'cloudinary') {
     let file = original;
     if (file.size > UPLOAD_LIMIT_BYTES) {
-      onNote('shrinking to fit the upload limit…');
-      file = await shrinkToFit(original, UPLOAD_LIMIT_BYTES);
+      onNote('waiting to shrink…');
+      const { shrinkToFit } = await import('./shrink');
+      file = await shrinkToFit(original, UPLOAD_LIMIT_BYTES, () => onNote('shrinking to fit the upload limit…'));
       onNote(`shrunk ${(original.size / 1048576).toFixed(1)}MB → ${(file.size / 1048576).toFixed(1)}MB`);
     }
     const form = new FormData();
