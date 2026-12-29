@@ -115,8 +115,11 @@ function showCaption(p: P) {
   if (shown === p.id) return;
   clearTimeout(swapTimer);
   if (shown && !reduced.matches) {
+    // The location line stays put unless the new photo is from another place.
+    const sameLocation = capLoc.textContent === p.location;
     cap.classList.add('swap');
-    swapTimer = window.setTimeout(() => { setCaption(p); cap.classList.remove('swap'); }, 140);
+    cap.classList.toggle('swap-location', !sameLocation);
+    swapTimer = window.setTimeout(() => { setCaption(p); cap.classList.remove('swap', 'swap-location'); }, 140);
   } else setCaption(p);
   shown = p.id;
   margin.classList.add('captioning');

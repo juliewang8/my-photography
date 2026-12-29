@@ -41,8 +41,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hover-caption { opacity: 0; visibility: hidden; transition: opacity var(--fade) ease, visibility 0s linear var(--fade); }
 .margin.captioning .index { opacity: 0; visibility: hidden; transition: opacity var(--fade) ease, visibility 0s linear var(--fade); }
 .margin.captioning .hover-caption { opacity: 1; visibility: visible; transition: opacity var(--fade) ease; }
-.hover-caption > * { transition: opacity 140ms ease, transform 140ms ease; }
-.hover-caption.swap > * { opacity: 0; transform: translateY(2px); }
+.hc-location { font-weight: 600; }
+.hc-location, .hc-detail { transition: opacity 140ms ease, transform 140ms ease; }
+/* Moving between photos: only the lines that differ fade and change. */
+.hover-caption.swap .hc-detail,
+.hover-caption.swap-location .hc-location { opacity: 0; transform: translateY(2px); }
 .hover-caption p:empty { display: none; }
 
 .index ol { list-style: none; padding: 0; }
