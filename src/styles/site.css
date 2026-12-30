@@ -57,6 +57,10 @@ main.fading { opacity: 0; }
 main > section:not([hidden]) ~ section:not([hidden]) { margin-top: var(--section-gap); }
 section header { margin-bottom: 2.5rem; }
 h2 { font: inherit; }
+/* Viewing one location: the index already names it, so hide the title (still read by screen readers). */
+.site:not([data-filter='']) section h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Dates in lowercase everywhere on the public site. */
+section .date, .hc-date, .v-date { text-transform: lowercase; }
 
 /* The composition. Units are cqw: 100 = width of the photo area. */
 .photos { container-type: inline-size; }
